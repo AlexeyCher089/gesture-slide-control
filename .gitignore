@@ -1,0 +1,17 @@
+.idea/
+.vscode/
+
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+/data/
+/datasets/
+/artifacts/
+/checkpoints/
+*.pt
+*.pth
+*.onnx
+*.safetensors
