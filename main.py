@@ -1,5 +1,6 @@
 import argparse
 import math
+import sys
 import time
 from collections import Counter
 from pathlib import Path
@@ -44,6 +45,12 @@ def run_video(args: argparse.Namespace, device: torch.device) -> None:
         if not args.detector.is_file() and args.detector == DEFAULT_DETECTOR:
             download_detector()
         recognizer = GestureRecognizer(args.weights, args.detector, device, args.threshold)
+        controller = None
+        if args.powerpoint:
+            from powerpoint_control import PowerPointController
+
+            controller = PowerPointController()
+            print("PowerPoint control enabled. Bring the presentation to the foreground.", flush=True)
         fps = capture.get(cv2.CAP_PROP_FPS)
         if not math.isfinite(fps) or fps <= 0:
             fps = 30.0
@@ -70,6 +77,10 @@ def run_video(args: argparse.Namespace, device: torch.device) -> None:
             frames += 1
             detected += box is not None
             counts[label] += 1
+            if controller is not None:
+                action = controller.handle_prediction(label, timestamp)
+                if action is not None:
+                    print(f"PowerPoint [{label}] {action}", flush=True)
 
             if preview_open or args.output is not None:
                 show_prediction(frame, label, score, box)
@@ -126,8 +137,14 @@ def main() -> None:
     parser.add_argument("--threshold", type=float, help="Override the saved confidence threshold.")
     parser.add_argument("--no-preview", action="store_true", help="Run without opening a preview window.")
     parser.add_argument("--output", type=Path, help="Save the annotated frames to a new .mp4 file.")
+    parser.add_argument(
+        "--powerpoint", action="store_true",
+        help="Control the foreground PowerPoint window on Windows.",
+    )
     args = parser.parse_args()
 
+    if args.powerpoint and sys.platform != "win32":
+        parser.error("PowerPoint control is available on Windows.")
     if args.video is not None and not args.video.is_file():
         parser.error(f"Video not found: {args.video}")
     if args.camera < 0:

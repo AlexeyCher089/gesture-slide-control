@@ -3,3 +3,4 @@ torch==2.10.0
 torchvision==0.25.0
 mediapipe==0.10.32
 opencv-contrib-python==4.13.0.92
+pywin32==311; sys_platform == "win32"
