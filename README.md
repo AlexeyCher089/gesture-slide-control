@@ -4,23 +4,28 @@
 
 ## Запуск на Windows
 
-Понадобятся Python 3.12, веб-камера и настольный PowerPoint. Откройте PowerShell в папке проекта и установите зависимости. Для показа достаточно версии PyTorch для процессора.
+Для управления слайдами нужны Windows, веб-камера и настольный PowerPoint. Проект использует Python 3.12 и [uv](https://docs.astral.sh/uv/). Если uv ещё не установлен, выполните в PowerShell `winget install --id astral-sh.uv -e` и откройте новый терминал.
+
+В папке с `pyproject.toml` выполните команду ниже. uv создаст окружение `.venv`, установит пакет и зависимости из `uv.lock`. Для демонстрации на ноутбуке достаточно процессора.
 
 ```powershell
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install torch==2.10.0 torchvision==0.25.0 --index-url https://download.pytorch.org/whl/cpu
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+uv sync --locked
 ```
 
-Для запуска нужен файл весов `artifacts/gesture-training/mobilenet_v3_small_hand.pt`. Он входит в локальный ZIP для ноутбука. Если скачали проект с GitHub, скопируйте готовый файл в эту папку или обучите модель по шагам ниже. Модель поиска кисти `hand_landmarker.task` также есть в ZIP. Если файла нет, программа скачает его при первом запуске с доступной камерой или видео.
+Данные и веса хранятся отдельно от пакета. Программа ищет их в рабочей папке, из которой запущена команда. Для запуска без интернета после установки положите оба файла по этим путям.
+
+- `artifacts/gesture-training/mobilenet_v3_small_hand.pt` - обученная модель жестов. Скопируйте готовые веса или получите их при обучении по инструкции ниже.
+- `artifacts/gesture-video/hand_landmarker.task` - детектор кисти MediaPipe. Если файла нет, программа скачает его при первом запуске с доступной камерой или видео.
+
+Пути к файлам можно передать явно через `--weights` и `--detector`. Для проверки команд через `--help` веса и камера не нужны.
 
 Откройте презентацию и выберите слайд, с которого хотите начать. Запустите программу и переключитесь обратно в окно PowerPoint.
 
 ```powershell
-.\.venv\Scripts\python.exe main.py --camera 0 --device cpu --powerpoint
+uv run --locked gesture-control --camera 0 --device cpu --powerpoint
 ```
 
-В PyCharm можно выбрать интерпретатор `.venv\Scripts\python.exe` и добавить `--camera 0 --device cpu --powerpoint` в параметры запуска `main.py`.
+В PyCharm после установки выберите интерпретатор `.venv\Scripts\python.exe`, файл запуска `main.py` и рабочую папку проекта. В параметры запуска добавьте `--camera 0 --device cpu --powerpoint`.
 
 | Жест | Действие |
 |---|---|
@@ -34,19 +39,26 @@ python -m venv .venv
 Для проверки распознавания на видеофайле запустите программу без параметра `--powerpoint`.
 
 ```powershell
-.\.venv\Scripts\python.exe main.py --video "путь\к\ролику.mp4" --device cpu
+uv run --locked gesture-control --video "путь\к\ролику.mp4" --device cpu
 ```
 
 ## Подготовка данных и обучение
 
 ```powershell
-.\.venv\Scripts\python.exe prepare_hagrid.py
-.\.venv\Scripts\python.exe train_gestures.py
+uv run --locked prepare-hagrid
+uv run --locked train-gestures
 ```
 
 Первый скрипт скачивает [HaGRID Sample 30k](https://huggingface.co/datasets/cj-mills/hagrid-sample-30k-384p) и готовит данные в `data/hagrid/`. Архив занимает около 1 ГБ. Готовый ZIP можно передать через `--archive`. У каждого примера есть метка и два изображения — полный кадр и вырезанная по разметке кисть.
 
 После отбора получилось 8 844 примера. Фотографии разделены по участникам на обучение (6 109), валидацию (1 405) и тест (1 330). Один человек попадает только в одну выборку. Помимо четырёх команд есть класс `no_command` для кадров с рукой без командного жеста.
+
+Для обучения на Windows с видеокартой NVIDIA и совместимым драйвером доступна сборка PyTorch с CUDA 12.8. В таком окружении указывайте `--extra cuda` при синхронизации и запуске через uv, чтобы сохранить версию с CUDA.
+
+```powershell
+uv sync --locked --extra cuda
+uv run --locked --extra cuda train-gestures --device cuda --output artifacts/experiment-01
+```
 
 Второй скрипт дообучает две версии MobileNetV3-Small с одинаковых весов ImageNet. Одна получает полные кадры, другая — только кисти. В обоих прогонах использовались 12 эпох, размер порции 64, AdamW с начальной скоростью обучения 0,0003 и `seed=42`. Лучшие веса и порог уверенности выбираются на валидации. Для повторного запуска укажите новую папку через `--output`.
 
@@ -63,10 +75,29 @@ python -m venv .venv
 
 Для запуска с камерой выбрана модель на кистях. В эксперименте кисти вырезались по разметке HaGRID. На видео их ищет MediaPipe, поэтому результат зависит и от того, удалось ли найти руку. На пробном ролике из 15 снимков правильный результат получился в 11 эпизодах. В остальных четырёх кисть не нашлась. Работу с живой веб-камерой и PowerPoint проверили на ноутбуке.
 
-## Файлы проекта
+## Тесты и сборка
 
-- [main.py](main.py) — чтение видео, предпросмотр и запуск режима PowerPoint.
-- [gesture_recognition.py](gesture_recognition.py) — выделение кисти и распознавание жеста.
-- [powerpoint_control.py](powerpoint_control.py) — команды PowerPoint и защита от повторного срабатывания.
-- [prepare_hagrid.py](prepare_hagrid.py) — скачивание и подготовка данных.
-- [train_gestures.py](train_gestures.py) — обучение и сравнение моделей.
+```powershell
+uv run --locked pytest --cov --cov-report=term-missing
+uv run --locked ruff check .
+uv run --locked ruff format --check .
+uv build
+```
+
+Для тестов не нужны веб-камера, PowerPoint, скачанный HaGRID или готовые веса. Сборка создаёт установочный пакет `.whl` и архив исходников `.tar.gz` в `dist/`. Веса и датасет в них не входят.
+
+Пример установки готового пакета в отдельное окружение на Windows из корня проекта.
+
+```powershell
+uv venv --python 3.12 .venv-wheel
+uv pip install --python .venv-wheel\Scripts\python.exe .\dist\gesture_slide_control-1.0.0-py3-none-any.whl
+.\.venv-wheel\Scripts\gesture-control.exe --help
+```
+
+## Структура проекта
+
+- [domain](src/gesture_control/domain) - жесты, время удержания и соответствующие команды.
+- [application](src/gesture_control/application) - обработка кадров и передача команд.
+- [infrastructure](src/gesture_control/infrastructure) - камера, детектор, классификатор, предпросмотр и PowerPoint.
+- [training](src/gesture_control/training) - подготовка HaGRID, обучение, метрики и отчёты.
+- [tests](tests) - проверки основных сценариев, граничных случаев и ошибок.

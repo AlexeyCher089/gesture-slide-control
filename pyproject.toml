@@ -1,0 +1,74 @@
+[build-system]
+requires = ["uv_build>=0.9,<0.15"]
+build-backend = "uv_build"
+
+[project]
+name = "gesture-slide-control"
+version = "1.0.0"
+description = "Управление презентациями PowerPoint с помощью жестов руки"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "mediapipe==0.10.32",
+    "numpy>=2,<3",
+    "opencv-contrib-python==4.13.0.92",
+    "pillow>=11",
+    "pywin32==311; sys_platform == 'win32'",
+    "torch==2.10.0",
+    "torchvision==0.25.0",
+]
+
+[project.scripts]
+gesture-control = "gesture_control.cli:main"
+prepare-hagrid = "gesture_control.training.hagrid:main"
+train-gestures = "gesture_control.training.trainer:main"
+
+[project.optional-dependencies]
+cpu = [
+    "torch==2.10.0+cpu; sys_platform == 'win32'",
+    "torchvision==0.25.0+cpu; sys_platform == 'win32'",
+]
+cuda = [
+    "torch==2.10.0+cu128; sys_platform == 'win32'",
+    "torchvision==0.25.0+cu128; sys_platform == 'win32'",
+]
+
+[dependency-groups]
+dev = [
+    "pytest==9.2.0",
+    "pytest-cov==7.1.0",
+    "ruff==0.17.8",
+]
+
+[tool.uv]
+conflicts = [[{ extra = "cpu" }, { extra = "cuda" }]]
+
+[tool.uv.build-backend]
+module-name = "gesture_control"
+source-include = [
+    "tests/*.py", "ruff.toml", ".coveragerc", ".python-version", "uv.lock",
+    "main.py", "prepare_hagrid.py", "train_gestures.py",
+]
+
+[tool.uv.sources]
+torch = [
+    { index = "pytorch-cpu", extra = "cpu", marker = "sys_platform == 'win32'" },
+    { index = "pytorch-cu128", extra = "cuda", marker = "sys_platform == 'win32'" },
+]
+torchvision = [
+    { index = "pytorch-cpu", extra = "cpu", marker = "sys_platform == 'win32'" },
+    { index = "pytorch-cu128", extra = "cuda", marker = "sys_platform == 'win32'" },
+]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

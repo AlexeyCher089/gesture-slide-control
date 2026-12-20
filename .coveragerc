@@ -1,0 +1,7 @@
+[run]
+source = .
+omit =
+    tests/*
+    .venv/*
+    .venv-wheel/*
+    artifacts/*

@@ -2,14 +2,22 @@
 .vscode/
 
 .venv/
+.venv-wheel/
 venv/
 __pycache__/
 *.py[cod]
 .pytest_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
 
 /data/
 /datasets/
 /artifacts/
+/dist/
+/build/
+*.egg-info/
 /checkpoints/
 *.pt
 *.pth
